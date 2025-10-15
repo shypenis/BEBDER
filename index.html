@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>catch my heart</title>
+  <style>
+    :root{--bg:#7d4099;--accent:#ff6b9a;--soft:#fff0f4}
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family: system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    .wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:20px;background:linear-gradient(180deg,var(--bg),#fff);}
+    h1{margin:6px 0 12px;color:hsl(271, 87%, 69%);text-align:center;letter-spacing:0.6px}
+    .game-area{width:100%;max-width:900px;background:radial-gradient(circle at 20% 10%,#7a469c,transparent),linear-gradient(180deg,#d4a5a5,#fff);border-radius:18px;box-shadow:0 8px 30px rgba(180,50,120,0.12);padding:14px}
+    canvas{display:block;width:100%;height:520px;border-radius:12px;background:linear-gradient(180deg,#d8c7cf,#fff);touch-action:none}
+    .hud{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
+    .score{background:var(--soft);padding:8px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,0.06);font-weight:600;color:var(--accent)}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{background:var(--accent);color:white;padding:8px 12px;border-radius:999px;border:none;cursor:pointer;font-weight:600;box-shadow:0 6px 16px rgba(255,107,154,0.16)}
+    .small{font-size:13px;opacity:0.9}
+    .meta{margin-top:8px;text-align:center;color:#8b5a6b;font-size:13px}
+    .modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,0.25);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+    .modal.show{opacity:1;pointer-events:auto}
+    .card{background:white;padding:22px;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,0.18);text-align:center;max-width:420px}
+    .card h2{margin:0 0 8px}
+    .card p{margin:0 0 14px;color:#6b3b4f}
+    footer{margin-top:14px;text-align:center;color:#b45f7e;font-size:13px}
+    @media (max-width:520px){canvas{height:420px}}
+  </style>
+</head>
+<body>   
+  <div class="wrap">
+    <h1>catch my hearts 😙</h1>
+    <div class="game-area">
+      <canvas id="game"></canvas>
+      <div class="hud">
+        <div class="score">Score: <span id="score">0</span></div>
+        <div class="controls">
+          <button id="start" class="btn">Start</button>
+          <button id="pause" class="btn" style="background:#ffd1e1;color:#7a2240">Pause</button>
+          <button id="reset" class="btn" style="background:#fff;color:var(--accent);box-shadow:none;border:2px solid rgba(255,107,154,0.12)">Reset</button>
+        </div>
+      </div>
+      <div class="meta small">don't miss my hearts OR u will lose 10 heart points</div>
+    </div>
+  <footer>i lobe u:D</footer>
+    </div>
+  
+    <div id="modal" class="modal">
+      <div class="card">
+        <h2 id="modal-title">yeppiee:D</h2>
+        <p id="modal-text">MWAHHHHHHHHHH😘</p>
+        <button id="close-modal" class="btn">keep playing</button>
+      </div>
+    </div>
+  
+    <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    let DPR = Math.max(1, window.devicePixelRatio || 1);
+
+    function resize(){
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.floor(rect.width * DPR);
+      canvas.height = Math.floor(rect.height * DPR);
+      ctx.setTransform(DPR,0,0,DPR,0,0);
+    }
+    window.addEventListener('resize', resize);
+
+    let hearts = [];
+    let last = 0;
+    let running = false;
+    let score = 0;
+    const scoreEl = document.getElementById('score');
+
+    const basket = {x:200,y:420,w:140,h:28,vx:0};
+
+    const HEART_POINT = 10;
+    let spawnRate = 1300;
+    let difficultyRamp = 0.998;
+
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalText = document.getElementById('modal-text');
+
+    function rand(min,max){return Math.random()*(max-min)+min}
+
+    function spawnHeart(){
+      const size = rand(15,25);
+      hearts.push({x: rand(size, canvas.width/DPR - size), y: -size, r: size/2, vy: rand(0.8,1.4), sway: rand(0.3,1), phase: Math.random()*Math.PI*2, points: HEART_POINT, popped:false});
+    }
+
+    function popHeart(i){
+      if(!hearts[i] || hearts[i].popped) return;
+      hearts[i].popped = true;
+      score += hearts[i].points;
+      updateScore();
+      setTimeout(()=>{ if(hearts[i]) hearts.splice(i,1) }, 180);
+    }
+
+    function updateScore(){
+      if(score < 0) score = 0;
+      scoreEl.textContent = score;
+      if(score >= 1000 && !modal.dataset.shown1000){
+        showModal('I LOVE YOU SO MUCH!', 'ALL THESE HEARTS ARE FOR U YA ROUHI❤🧡💛💙💜🤍💖');
+        modal.dataset.shown1000 = '1';
+      } else if(score >= 500 && !modal.dataset.shown500){
+        showModal('ALMOST THERE! ✨', 'YEYYYY U GOT 500 POINTS ONLY 500 MORE TO GO MWAHHHH 🥰💚');
+        modal.dataset.shown500 = '1';
+      }
+    }
+
+    function showModal(title, text){
+      modalTitle.textContent = title;
+      modalText.textContent = text;
+      modal.classList.add('show');
+    }
+
+    document.getElementById('close-modal').addEventListener('click', ()=>{modal.classList.remove('show');});
+
+    let pointing = false;
+    function moveBasketTo(x){
+      const rect = canvas.getBoundingClientRect();
+      const localX = x - rect.left;
+      basket.x = Math.max(0, Math.min(localX - basket.w/2, rect.width - basket.w));
+    }
+    canvas.addEventListener('pointerdown', e=>{ pointing=true; moveBasketTo(e.clientX); });
+    window.addEventListener('pointermove', e=>{ if(pointing){ moveBasketTo(e.clientX); } });
+    window.addEventListener('pointerup', ()=>pointing=false);
+
+    window.addEventListener('keydown', e=>{ if(e.key==='ArrowLeft') basket.vx=-8; if(e.key==='ArrowRight') basket.vx=8; });
+    window.addEventListener('keyup', e=>{ if(e.key==='ArrowLeft'||e.key==='ArrowRight') basket.vx=0; });
+
+    document.getElementById('start').addEventListener('click', ()=>{ if(!running){ running=true; last=performance.now(); loop(last);} });
+    document.getElementById('pause').addEventListener('click', ()=>{ running=false; });
+    document.getElementById('reset').addEventListener('click', ()=>{ resetGame(); });
+
+    function resetGame(){ hearts=[]; score=0; updateScore(); modal.dataset.shown500=''; modal.dataset.shown1000=''; spawnRate=1300; running=false; }
+
+    function loop(ts){
+      if(!running) return;
+      const dt = ts - last; last = ts;
+      if(Math.random() < dt / spawnRate){ spawnHeart(); spawnRate *= difficultyRamp; }
+
+      hearts.forEach(h=>{ h.phase += 0.02; h.x += Math.sin(h.phase) * h.sway * 0.5; h.y += h.vy; });
+
+      basket.x += basket.vx;
+      const rect = canvas.getBoundingClientRect();
+      if(basket.x < 0) basket.x = 0; if(basket.x > rect.width - basket.w) basket.x = rect.width - basket.w;
+
+      for(let i=hearts.length-1;i>=0;i--){
+        const h = hearts[i];
+        if(h.popped) continue;
+        if(h.y + h.r >= basket.y - 5 && h.y <= basket.y + basket.h && (h.x >= basket.x && h.x <= basket.x + basket.w)){
+          popHeart(i);
+        } else if(h.y - h.r > canvas.height/DPR + 50){
+          hearts.splice(i,1);
+          score -= 10;
+          updateScore();
+          if(score <= 0){
+            showModal('IT\'S OKAY YA ROUHI!', 'U MISSED TOO MANY HEARTS I STILL NMOUT ALIK MWAHHHH 😘');
+            running=false;
+          }
+        }
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function draw(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      hearts.forEach(h=>{
+        ctx.save(); ctx.translate(h.x, h.y);
+        const s = h.r/20; ctx.scale(s,s);
+        ctx.beginPath(); ctx.moveTo(0,-14);
+        ctx.bezierCurveTo(12,-36,44,-24,44,-4);
+        ctx.bezierCurveTo(44,18,24,36,0,56);
+        ctx.bezierCurveTo(-24,36,-44,18,-44,-4);
+        ctx.bezierCurveTo(-44,-24,-12,-36,0,-14);
+        ctx.closePath(); ctx.fillStyle='#ff6b9a'; ctx.fill(); ctx.restore();
+      });
+      ctx.fillStyle='#7a2240'; const by=basket.y; ctx.fillRect(basket.x,by,basket.w,basket.h);
+      ctx.fillStyle='#fff'; ctx.fillRect(basket.x+8,by+4,basket.w-16,6);
+      ctx.fillStyle='#ffd1e1'; ctx.font='600 14px system-ui'; ctx.textAlign='center'; ctx.fillText('your love', basket.x+basket.w/2, by+20);
+    }
+
+    resize();
+    (function setBasket(){const rect=canvas.getBoundingClientRect();basket.y=Math.max(360,rect.height-80);basket.x=(rect.width-basket.w)/2;}())
+    resetGame();
+    running=true; last=performance.now(); loop(last);
+  </script>
+<div style="position:fixed; bottom:30px; left:50%; transform:translateX(-50%); z-index:100;">
+  <audio controls src="song.mp3" class="cute-audio"></audio>
+</div>
+
+<style>
+.cute-audio {
+  width: 300px;
+  height: 50px;
+  border-radius: 25px;
+  background: radial-gradient(circle, #ffb6c1 0%, #ff69b4 80%);
+  box-shadow: 0 0 15px rgba(255, 105, 180, 0.5), 0 0 30px rgba(255, 182, 193, 0.3);
+  padding: 10px;
+  outline: none;
+}
+
+/* Style the built-in controls (works in Chrome & Edge) */
+.cute-audio::-webkit-media-controls-panel {
+  background: transparent;
+  border-radius: 25px;
+  box-shadow: none;
+}
+
+.cute-audio::-webkit-media-controls-play-button,
+.cute-audio::-webkit-media-controls-volume-slider,
+.cute-audio::-webkit-media-controls-mute-button,
+.cute-audio::-webkit-media-controls-timeline {
+  filter: drop-shadow(0 0 5px rgba(255,105,180,0.7));
+}
+
+.cute-audio::-webkit-media-controls-current-time-display,
+.cute-audio::-webkit-media-controls-time-remaining-display {
+  color: white;
+  font-weight: bold;
+}
+</style>
+</body>
+</html>
